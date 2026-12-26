@@ -113,7 +113,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .seat { background: var(--nacht); border-radius: 10px; padding: 6px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; align-content: start; }
 .seat .avatar { font-size: 1.2rem; width: 1.2em; }
 .seat .who { flex: 1; font-size: .95rem; line-height: 1.2; white-space: nowrap; }
-.seat .who small { font-size: .82rem; overflow: hidden; text-overflow: ellipsis; }
+.seat .who small { font-size: .82rem; white-space: normal; }
 .seat.turn { background: var(--gelb); color: var(--tinte); } .seat.turn small { color: inherit; }
 .seat.out { opacity: .55; }
 .seat .lives { font-size: .82rem; letter-spacing: 1px; color: #ff8d97; } .seat.turn .lives { color: var(--rot); }
