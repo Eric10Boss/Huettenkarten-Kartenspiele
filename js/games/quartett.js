@@ -47,6 +47,9 @@ export default {
     s.last = { p, q, what: `${SUIT_NAME[x]} ${RANK_NAME[r]}`, hit: !!c };
     log(s, `${s.names[p]} fragt ${s.names[q]} nach ${s.last.what}: ${c ? 'Treffer!' : 'leider nein.'}`);
     s.fresh = null;
+    // Was alle am Tisch gehört haben, merken sich die Computergegner
+    s.known ||= {}; s.miss ||= {};
+    if (c) { s.known[k] = p; s.miss[k] = []; } else (s.miss[k] ||= []).push(q);
     if (c) {
       s.hands[q] = s.hands[q].filter(y => y !== c);
       s.hands[p].push(c);
@@ -72,5 +75,11 @@ export default {
       hint: my ? 'Frag nach einer Karte, die dir zum Quartett fehlt.' : '',
     };
   },
-  bot(s, p) { return { a: 'ask', v: [pick(askable(s, p))[0], pick(range(s.n).filter(q => q !== p && s.hands[q].length))] }; },
+  bot(s, p) {
+    const keys = askable(s, p).map(o => o[0]), rest = range(s.n).filter(q => q !== p && s.hands[q].length);
+    const sure = keys.filter(k => rest.includes(s.known?.[k]));
+    if (sure.length && rnd(10) < 6) return { a: 'ask', v: [sure[0], s.known[sure[0]]] };
+    const open = keys.flatMap(k => rest.filter(q => !s.miss?.[k]?.includes(q)).map(q => [k, q]));
+    return { a: 'ask', v: open.length ? pick(open) : [pick(keys), pick(rest)] };
+  },
 };

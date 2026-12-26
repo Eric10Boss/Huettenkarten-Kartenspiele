@@ -41,6 +41,7 @@ export default {
   tagline: 'Verdeckt legen, dreist ansagen, nicht erwischen lassen.',
   options: [
     { id: 'all', label: 'Wer darf „Lüge!“ rufen?', values: [[0, 'Nur der Nächste'], [1, 'Alle']], def: 0 },
+    { id: 'aside', label: 'Zu zweit: 8 Karten weglegen', values: [[0, 'Nein'], [1, 'Ja, mehr Ungewissheit']], def: 0 },
     { id: 'ace', label: 'Asse', values: [[0, 'Normal'], [1, 'Darf man nie ansagen']], def: 0 },
   ],
   rules: [
@@ -51,11 +52,14 @@ export default {
     ['Vier Gleiche', 'Wer alle vier Karten eines Werts auf der Hand hat, legt sie automatisch offen ab. Diesen Wert kann danach niemand mehr ansagen.'],
     ['Letzte Karte', 'Wer seine letzte Karte legt, ist erst raus, wenn niemand zweifelt oder die Ansage gestimmt hat.'],
     ['Variante Asse', 'Asse darf man nie ansagen, also wird man sie nur durch Lügen los. Wer alle vier Asse sammelt, verliert sofort.'],
+    ['Variante zu zweit', 'Zu zweit weiß man sonst genau, was der andere hat. Auf Wunsch bleiben 8 unbekannte Karten aus dem Spiel.'],
     ['Karten', '32 Karten bei 2 bis 4 Spielern, 52 Karten ab 5 Spielern.'],
   ],
   init(n, opts) {
     const from = n <= 4 ? '7' : '2';
-    const s = { n, opts, hands: dealAll(deck(from), n), ranks: [...RANKS.slice(RANKS.indexOf(from))], pile: [], last: null, rank: null, gone: [], fin: [], turn: rnd(n), reveal: null };
+    const d = deck(from);
+    if (n === 2 && opts.aside) d.splice(-8);
+    const s = { n, opts, hands: dealAll(d, n), ranks: [...RANKS.slice(RANKS.indexOf(from))], pile: [], last: null, rank: null, gone: [], fin: [], turn: rnd(n), reveal: null };
     s.start = true;
     return s;
   },
@@ -65,6 +69,8 @@ export default {
   act(s, p, a) {
     if (a.a === 'doubt') {
       need(s.last && s.last.p !== p && !s.fin.includes(p) && (s.turn === p || s.opts.all), 'Du kannst gerade nicht zweifeln.');
+      // Beim schnellen „Alle dürfen rufen“ darf der Ruf nicht den Falschen treffen
+      need(!a.v || a.v[0] === s.pile.length, 'Zu spät, es wurde schon weitergelegt.');
       const shown = s.pile.slice(-s.last.n);
       const lie = shown.some(c => rank(c) !== s.rank);
       s.reveal = { cards: shown, lie, by: p, of: s.last.p };
@@ -111,14 +117,16 @@ export default {
     } else center.push({ k: 'text', big: 'Freier Tisch', small: `${s.names[s.turn]} sagt einen neuen Wert an` });
     const actions = [];
     const me = p != null && !s.fin.includes(p) && !rv;
-    if (me && s.last && s.last.p !== p && (s.turn === p || s.opts.all)) actions.push({ id: 'doubt', label: 'Lüge!', style: 'danger' });
+    if (me && s.last && s.last.p !== p && (s.turn === p || s.opts.all)) actions.push({ id: 'doubt', v: [s.pile.length], label: 'Lüge!', style: 'danger' });
     if (me && s.turn === p) actions.push(s.rank
       ? { id: 'lay', label: `Als ${RANK_NAME[s.rank]} legen`, pick: [1, 4], style: 'primary' }
       : { id: 'lay', label: 'Legen und ansagen', pick: [1, 4], style: 'primary', choose: [{ title: 'Was sagst du an?', grid: 1, opts: claimable(s).map(r => [r, RANK_NAME[r]]) }] });
     return {
       seats: s.hands.map((h, i) => ({ n: h.length, out: s.fin.includes(i), tag: s.fin.includes(i) ? `Platz ${s.fin.indexOf(i) + 1}` : '' })),
       center, actions, hand: p == null ? [] : byRank(s.hands[p]),
-      hint: s.turn === p ? (s.last ? 'Glauben und drauflegen oder zweifeln?' : 'Such 1 bis 4 Karten aus.') : '',
+      hint: rv || !me ? '' : s.turn !== p ? (actions.length ? `${s.names[s.turn]} ist dran. Du darfst trotzdem „Lüge!“ rufen.` : '')
+        : !s.last ? 'Such 1 bis 4 Karten aus.'
+          : !s.hands[s.last.p].length ? `Letzte Karte von ${s.names[s.last.p]}! Legst du drauf, ist ${s.names[s.last.p]} raus.` : 'Glauben und drauflegen oder zweifeln?',
       foot: s.gone.length ? `Schon abgelegt: ${s.gone.map(r => RANK_NAME[r]).join(', ')}` : '',
     };
   },
@@ -127,7 +135,7 @@ export default {
     if (s.last && s.last.p !== p) {
       const mine = h.filter(c => rank(c) === s.rank).length;
       const lastOut = !s.hands[s.last.p].length;
-      if (mine + s.last.n > 4 || (lastOut && rnd(10) < 8) || rnd(100) < 8 + s.last.n * 5) return { a: 'doubt' };
+      if (mine + s.last.n > 4 || (lastOut && (active(s).length === 2 || rnd(10) < 8)) || rnd(100) < 8 + s.last.n * 5 + Math.max(0, s.pile.length + mine - 4) * 7) return { a: 'doubt' };
     }
     const ok = claimable(s);
     let r = s.rank;

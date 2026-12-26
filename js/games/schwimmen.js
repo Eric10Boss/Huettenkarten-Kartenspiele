@@ -29,7 +29,7 @@ function endRound(s, why) {
   const dead = losers.filter(p => s.lives[p] < 0);
   if (dead.length) s.outs.push(dead);
   log(s, `${losers.map(p => s.names[p]).join(', ')} ${losers.length > 1 ? 'verlieren' : 'verliert'} ein Leben.`);
-  s.auto = { ms: 7500 };
+  s.auto = { ms: 4000 + 450 * a.length };
 }
 function check(s, p) {
   const v = score(s.hands[p]);
@@ -126,14 +126,14 @@ export default {
     return {
       seats: s.lives.map((l, i) => ({
         out: l < 0, cards: rv && s.hands[i].length ? bySuit(s.hands[i]) : null,
-        tag: rv && rv.sc[i] != null ? `${fmt(rv.sc[i])}${rv.losers.includes(i) ? ' verliert' : ''}` : s.knock === i ? 'geklopft' : '',
+        tag: rv && rv.sc[i] != null ? `${fmt(rv.sc[i])} Punkte${rv.losers.includes(i) ? ', verliert' : ''}` : s.knock === i ? 'geklopft' : '',
         lives: Math.max(0, l), swim: l === 0,
       })),
-      center: rv ? [{ k: 'text', big: rv.why, small: `Runde ${s.round} ist vorbei`, tone: 'claim' }]
+      center: rv ? [{ k: 'text', big: rv.losers.length > 2 ? `${rv.losers.length} verlieren ein Leben` : `${rv.losers.map(i => s.names[i]).join(' und ')} ${rv.losers.length > 1 ? 'verlieren' : 'verliert'} ein Leben`, small: rv.why, tone: 'claim' }]
         : s.choosing ? [{ k: 'cards', cards: ['', '', ''], label: `${s.names[s.turn]} entscheidet über die Starthand` }]
           : [{ k: 'cards', cards: s.mid, sel: my, label: s.knock !== null ? `${s.names[s.knock]} hat geklopft: letzte Züge` : 'Mitte' }],
       hand, actions,
-      foot: hand.length ? `Deine Hand zählt ${fmt(score(hand))}` : '',
+      foot: hand.length && !rv ? `Deine Hand zählt ${fmt(score(hand))}` : '',
       hint: my ? (s.choosing ? 'Behältst du diese Karten?' : 'Tippe eine deiner Karten und eine aus der Mitte an.') : '',
     };
   },
@@ -146,7 +146,7 @@ export default {
       if (v > best.v) best = { v, act: { a: 'swap', cards: [c], table: [m] } };
     }
     if (score(s.mid) > best.v) best = { v: score(s.mid), act: { a: 'all' } };
-    if (now >= 27 && s.knock === null) return { a: 'knock' };
+    if (best.v < 31 && now >= 27 && s.knock === null) return { a: 'knock' };
     return best.act || (now >= 22 && s.knock === null && rnd(2) ? { a: 'knock' } : { a: 'pass' });
   },
 };

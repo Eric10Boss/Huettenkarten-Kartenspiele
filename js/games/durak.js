@@ -83,7 +83,7 @@ export default {
     settle(s);
   },
   auto(s) {
-    const { att, def, taking } = s;
+    const { att, def, taking } = s, before = s.fin.length;
     if (taking) s.hands[def].push(...s.table.flatMap(t => t.d ? [t.a, t.d] : [t.a]));
     else log(s, `${s.names[def]} hat alles abgewehrt.`);
     for (let k = 0; k <= s.n; k++) {
@@ -99,7 +99,7 @@ export default {
     if (a.length <= 1) {
       s.order = [...s.fin, ...a];
       s.table = [];
-      finish(s, a.length ? `${s.names[a[0]]} ist der Durak!` : 'Unentschieden, kein Durak', s.order.map(p => ({ p, text: a[0] === p ? 'Durak' : 'In Sicherheit' })), s.fin.slice(0, 1));
+      finish(s, a.length ? `${s.names[a[0]]} ist der Durak!` : 'Unentschieden, kein Durak', s.order.map(p => ({ p, text: a[0] === p ? 'Durak' : 'In Sicherheit' })), a.length || before ? s.fin.slice(0, 1) : []);
       return;
     }
     bout(s, taking || s.fin.includes(def) ? nextOf(s, def) : def);
@@ -127,7 +127,7 @@ export default {
         s.deck.length ? { k: 'pile', n: s.deck.length, under: s.trumpCard, label: `${s.deck.length} im Stapel` } : { k: 'text', big: `${SUIT_SIGN[s.trump]} ${SUIT_NAME[s.trump]}`, small: 'ist Trumpf' },
         s.table.length ? { k: 'pairs', pairs: s.table, sel: my && p === s.def && open(s).length > 1 } : { k: 'text', big: `${s.names[s.att]} greift an`, small: `${s.names[s.def]} verteidigt` },
       ],
-      hand, playable, actions, hint, foot: `Trumpf: ${SUIT_SIGN[s.trump]} ${SUIT_NAME[s.trump]}`,
+      hand, playable, actions, hint, why: p === s.def ? 'Damit kannst du nichts schlagen.' : 'Dieser Wert liegt noch nicht auf dem Tisch.', foot: `Trumpf: ${SUIT_SIGN[s.trump]} ${SUIT_NAME[s.trump]}`,
     };
   },
   bot(s, p) {
@@ -136,6 +136,8 @@ export default {
     if (!s.table.length) return { a: 'attack', cards: h.filter(c => rank(c) === rank(h[0]) && (suit(c) !== s.trump || c === h[0])).slice(0, s.limit) };
     if (p === s.def) {
       const t = open(s)[0], c = h.find(x => beats(s, x, t.a));
+      const left = [...h];
+      if (!open(s).every(o => { const i = left.findIndex(x => beats(s, x, o.a)); return i >= 0 && left.splice(i, 1); })) return { a: 'take' };
       return c && (cost(c) < 28 || s.deck.length < 6) ? { a: 'beat', cards: [c], table: [t.a] } : { a: 'take' };
     }
     const c = throwable(s, p).sort((a, b) => cost(a) - cost(b))[0];

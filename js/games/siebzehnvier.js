@@ -32,7 +32,7 @@ export default {
     ['So geht’s', 'Jeder startet mit 100 Chips und setzt. Dann bekommst du zwei offene Karten. Nimm weitere Karten oder bleib stehen. Verdoppeln heißt: doppelter Einsatz und genau eine Karte.'],
     ['Die Bank', 'Zeigt zuerst nur eine Karte. Sie muss bis 16 ziehen und ab 17 stehen bleiben.'],
     ['Auszahlung', 'Gewonnen: Einsatz verdoppelt. 21 mit den ersten zwei Karten: anderthalbfacher Gewinn. Gleichstand: Einsatz zurück.'],
-    ['Ende', 'Nach der letzten Runde gewinnt, wer die meisten Chips hat.'],
+    ['Ende', 'Nach der letzten Runde gewinnt, wer die meisten Chips hat. Hat vorher nur noch einer Chips, ist sofort Schluss.'],
   ],
   init(n, opts) {
     const s = { n, opts, fin: [], chips: Array(n).fill(100), round: 0, deck: [] };
@@ -68,7 +68,7 @@ export default {
   },
   auto(s) {
     if (s.res) {
-      if (s.round < s.opts.rounds && s.chips.some(c => c > 0)) return newRound(s);
+      if (s.round < s.opts.rounds && s.chips.filter(c => c > 0).length >= Math.min(2, s.n)) return newRound(s);
       const order = s.order = range(s.n).sort((a, b) => s.chips[b] - s.chips[a]);
       const best = s.chips[order[0]];
       const win = best ? order.filter(p => s.chips[p] === best) : [];

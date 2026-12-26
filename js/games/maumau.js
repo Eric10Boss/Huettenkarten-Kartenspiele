@@ -15,6 +15,7 @@ function draw(s, p, n) {
     got.push(s.deck.pop());
   }
   s.hands[p].push(...got);
+  (s.got ||= [])[p] = got; // bis zum nächsten eigenen Zug hervorheben
   return got;
 }
 const step = (s, k = 1) => { s.drew = null; for (; k; k--) s.turn = (s.turn + 1) % s.n; };
@@ -39,7 +40,7 @@ export default {
   init(n, opts) {
     const d = deck(n <= 4 ? '7' : '2');
     const hands = range(n).map(() => d.splice(-5));
-    const s = { n, opts, hands, deck: d, pile: [d.pop()], penalty: 0, drew: null, turn: rnd(n), fin: [] };
+    const s = { n, opts, hands, deck: d, pile: [d.pop()], penalty: 0, drew: null, got: range(n).map(() => []), turn: rnd(n), fin: [] };
     s.suit = suit(s.pile[0]);
     return s;
   },
@@ -57,6 +58,7 @@ export default {
     }
     if (a.a === 'pass') { need(s.drew, 'Zieh zuerst eine Karte.'); step(s); return; }
     need(a.a === 'play' || a.a === 'mau', 'Das geht nicht.');
+    if (s.got) s.got[p] = [];
     const c = a.cards?.[0];
     const rest = take(s.hands[p], a.cards);
     need(a.cards.length === 1 && legal(s, c), 'Die Karte passt nicht.');
@@ -65,7 +67,7 @@ export default {
     s.hands[p] = rest;
     s.pile.push(c);
     s.suit = rank(c) === 'J' ? wish : suit(c);
-    log(s, `${s.names[p]} legt ${cardName(c)}${rank(c) === 'J' ? ` und wünscht sich ${SUIT_NAME[wish]}` : ''}.`);
+    log(s, `${s.names[p]} legt ${cardName(c)}${rank(c) === 'J' ? ` und wünscht sich ${SUIT_NAME[wish]}` : ''}${rank(c) === '8' && rest.length ? `, ${s.names[(p + 1) % s.n]} setzt aus` : ''}.`);
     if (!rest.length) {
       const order = range(s.n).sort((x, y) => (s.hands[x].length > 0) - (s.hands[y].length > 0) || points(s.hands[x]) - points(s.hands[y]));
       s.order = order;
@@ -100,7 +102,8 @@ export default {
         ...(wished ? [{ k: 'text', big: `${SUIT_SIGN[s.suit]} ${SUIT_NAME[s.suit]}`, small: 'ist gewünscht', tone: 'claim' }] : []),
         ...(s.penalty ? [{ k: 'text', big: `+${s.penalty}`, small: 'Strafkarten offen', tone: 'bad' }] : []),
       ],
-      hand, playable: my ? hand.filter(c => legal(s, c)) : null, actions, fresh: my && s.drew ? [s.drew] : [],
+      hand, playable: my ? hand.filter(c => legal(s, c)) : null, actions, fresh: s.got?.[p] || [],
+      why: s.penalty ? 'Jetzt hilft nur eine Sieben.' : s.drew ? 'Du darfst nur die gezogene Karte legen.' : rank(top(s)) === 'J' && !s.opts.jj ? `Leg ${SUIT_NAME[s.suit]}. Bube auf Bube ist verboten.` : `Leg ${SUIT_NAME[s.suit]}, den gleichen Wert oder einen Buben.`,
       hint: my ? (s.penalty ? 'Leg eine 7 oder zieh die Strafkarten.' : s.drew ? 'Gezogene Karte legen oder behalten?' : '') : '',
     };
   },

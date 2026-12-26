@@ -87,7 +87,7 @@ function waiting() {
   app.className = 'wait';
   layer.innerHTML = ''; sheet = null;
   app.innerHTML = ended
-    ? `<div class="panel"><h2>${ended === 'full' ? 'Der Tisch ist voll' : 'Du sitzt nicht mehr am Tisch'}</h2><p>${ended === 'full' ? 'Mehr als 14 Leute passen nicht.' : 'Der Gastgeber hat dich vom Tisch genommen.'}</p><a class="btn big" href="./">Zur Startseite</a></div>`
+    ? `<div class="panel">${{ full: '<h2>Der Tisch ist voll</h2><p>Mehr als 14 Leute passen nicht.</p>', end: '<h2>Der Tisch ist aufgelöst</h2><p>Der Gastgeber hat die Runde beendet. Für eine neue scannst du einfach den neuen Code.</p>', kick: '<h2>Du sitzt nicht mehr am Tisch</h2><p>Der Gastgeber hat dich vom Tisch genommen.</p>' }[ended]}<a class="btn big" href="./">Zur Startseite</a></div>`
     : `<div class="panel"><div class="deal">${card('')}${card('')}${card('')}</div><h2>Setz dich, gleich geht’s los</h2><p>Der Tisch wird gesucht. Dauert es länger, prüf dein Internet und ob die Seite beim Gastgeber noch offen ist.</p><button class="btn" data-do="leave">Abbrechen</button></div>`;
 }
 
@@ -100,11 +100,11 @@ function show(v) {
   else {
     sel = sel.filter(c => g.hand.includes(c));
     tsel = tsel.filter(c => tableCards(g).includes(c));
-    const key = `${g.actions.map(a => a.id)}|${g.log.length}|${g.log.at(-1)}`;
+    const key = JSON.stringify([g.id, g.actions, g.hand]); // fremde Züge lassen das offene Blatt in Ruhe
     if (sheet?.kind === 'choose' && key !== turnKey) closeSheet();
     turnKey = key;
     table();
-    const now = g.actions.length > 0 || (g.me != null && g.turns.includes(g.me));
+    const now = g.me != null && g.turns.includes(g.me);
     if (now && !wasTurn) navigator.vibrate?.(80);
     wasTurn = now;
     document.title = now ? 'Du bist dran! Hüttenkarten' : 'Hüttenkarten';
@@ -161,9 +161,9 @@ function centerItem(x, g) {
   }
 }
 function handHtml(g) {
-  const h = g.hand, W = Math.min(app.clientWidth || innerWidth, 720) - 24;
+  const h = g.hand, W = Math.min(app.clientWidth || innerWidth, 720) - 24 - (innerHeight < 430 ? 190 : 0), flat = innerHeight < 600;
   if (!h.length) return '';
-  const cw = h.length <= 5 ? 74 : 62, gap = 25;
+  const cw = flat ? 54 : h.length <= 5 ? 74 : 62, gap = 25;
   const per = Math.max(1, Math.floor((W - cw) / gap) + 1), rows = Math.ceil(h.length / per), each = Math.ceil(h.length / rows);
   let out = '';
   for (let r = 0; r < rows; r++) {
@@ -186,11 +186,12 @@ const ready = a => {
 };
 function table() {
   const g = view.game, G = byId(g.id), busy = !!conn.pending;
-  const mine = g.actions.length > 0 || (g.me != null && g.turns.includes(g.me));
+  const mine = g.me != null && g.turns.includes(g.me);
+  const auto = g.me != null && g.people[g.me].auto && !g.over;
   const others = g.names.map((_, i) => i).filter(i => i !== g.me);
   // Reihenfolge am Tisch: ab dem Spieler nach mir
   if (g.me != null) others.sort((a, b) => (a - g.me + g.names.length) % g.names.length - (b - g.me + g.names.length) % g.names.length);
-  const status = g.me == null ? 'Du schaust zu und bist ab der nächsten Runde dabei.' : g.hint || (mine ? 'Du bist dran.' : g.turns.length ? `${g.turns.map(i => g.names[i]).slice(0, 3).join(', ')}${g.turns.length > 3 ? ' und andere sind' : g.turns.length > 1 ? ' sind' : ' ist'} dran` : '');
+  const status = auto ? 'Der Computer spielt gerade für dich.' : g.me == null ? 'Du schaust zu und bist ab dem nächsten Spiel dabei.' : g.hint || (mine ? 'Du bist dran.' : g.turns.length ? `${g.turns.map(i => g.names[i]).slice(0, 3).join(', ')}${g.turns.length > 3 ? ' und andere sind' : g.turns.length > 1 ? ' sind' : ' ist'} dran` : '');
   app.className = 'play';
   app.innerHTML = `
     <header class="bar"><h1>${G.name}</h1><button class="btn slim" data-do="rules" data-game="${g.id}">Regeln</button><button class="btn slim" data-do="menu">Menü</button></header>
@@ -201,7 +202,7 @@ function table() {
       ${g.me != null ? `<div class="mybar">${myLine(g)}</div>` : ''}
       <p class="status">${esc(status)}</p>
       ${handHtml(g)}
-      ${g.actions.length ? `<div class="acts">${g.actions.map((a, i) => `<button class="btn ${a.style || ''}" data-act="${i}" ${busy || !ready(a) ? 'disabled' : ''}>${esc(a.label)}</button>`).join('')}</div>` : ''}
+      ${auto ? '<div class="acts"><button class="btn primary" data-do="self">Selbst weiterspielen</button></div>' : g.actions.length ? `<div class="acts">${g.actions.map((a, i) => `<button class="btn ${a.style || ''}" data-act="${i}" ${busy || !ready(a) ? 'disabled' : ''}>${esc(a.label)}</button>`).join('')}</div>` : ''}
     </section>`;
   known = new Set([...g.hand, ...tableCards(g), ...g.center.flatMap(x => x.k === 'pairs' ? x.pairs.flatMap(p => [p.a, p.d]) : x.k === 'trick' ? x.plays.map(p => p.c) : [])].filter(Boolean));
 }
@@ -235,11 +236,11 @@ function drawSheet() {
     closable = false;
     const o = g.over;
     body = `<h2 tabindex="-1">${esc(o.title)}</h2><ol class="result">${o.rows.map(r => `<li class="${o.winners.includes(r.p) ? 'win' : ''}"><span class="avatar">${AV[g.people[r.p].av]}</span><span class="who">${esc(g.names[r.p])}</span><span>${esc(r.text)}</span></li>`).join('')}</ol>
-      ${h ? '<button class="btn primary big" data-do="again">Nochmal</button><button class="btn big" data-do="lobby">Anderes Spiel</button>' : `<p>${esc(view.host)} entscheidet, wie es weitergeht.</p>`}`;
+      ${h ? '<button class="btn primary big" data-do="again">Nochmal</button><button class="btn big" data-do="lobby">Anderes Spiel</button>' : `<p>${esc(view.host)} entscheidet, wie es weitergeht.</p><button class="btn big" data-do="leave">Vom Tisch aufstehen</button>`}`;
   } else if (sheet.kind === 'menu') {
     body = `<h2 tabindex="-1">Menü</h2>
-      ${h ? `<h3>Noch jemand will mitspielen?</h3><div class="invite small">${qr()}<p>Wer jetzt scannt, schaut zu und ist ab der nächsten Runde dabei.</p></div>
-        <h3>Jemand ist weg?</h3><p>Lass den Computer übernehmen, bis er wieder da ist.</p><ul class="people">${view.players.filter(p => !p.bot).map(p => `<li class="${p.on ? '' : 'off'}"><span class="avatar">${AV[p.av]}</span><span class="who">${esc(p.name)}<small>${p.on ? 'verbunden' : 'nicht verbunden'}</small></span><button class="btn slim" data-do="auto" data-id="${esc(p.id)}">${p.auto ? 'Spielt wieder selbst' : 'Computer spielt'}</button></li>`).join('')}</ul>` : ''}
+      ${h ? `<h3>Noch jemand will mitspielen?</h3><div class="invite small">${qr()}<p>Wer jetzt scannt, schaut zu und ist ab dem nächsten Spiel dabei.</p></div>
+        <h3>Jemand ist weg?</h3><p>Lass den Computer übernehmen, bis er wieder da ist.</p><ul class="people">${view.players.filter(p => !p.bot).map(p => `<li class="${p.on ? '' : 'off'}"><span class="avatar">${AV[p.av]}</span><span class="who">${esc(p.name)}<small>${p.on ? 'verbunden' : 'nicht verbunden'}</small></span><button class="btn slim" data-do="auto" data-id="${esc(p.id)}">${p.auto ? 'Wieder selbst spielen' : 'Computer übernimmt'}</button></li>`).join('')}</ul>` : ''}
       <h3>Zuletzt passiert</h3><ul class="log">${g.log.slice(-10).reverse().map(t => `<li>${esc(t)}</li>`).join('')}</ul>
       ${h ? '<button class="btn danger big" data-do="abort">Spiel abbrechen</button>' : '<button class="btn danger big" data-do="leave">Vom Tisch aufstehen</button>'}`;
   } else if (sheet.kind === 'ask') {
@@ -255,11 +256,14 @@ const ask = (title, text, yes, fn) => openSheet({ kind: 'ask', title, text, yes,
 let toastTimer;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 3200); }
 function banner() {
-  const msg = !conn || !view ? '' : !online ? 'Keine Verbindung. Ich versuche es weiter …' : conn.hostAway ? `${view.host} ist gerade nicht erreichbar. Ist die Seite dort noch offen?` : '';
+  if (conn?.pending && Date.now() - conn.sentAt > 2000) { const e = $('.status'); if (e) e.textContent = 'Zug wird gesendet …'; }
+  const msg = !conn || !view ? '' : !online || !navigator.onLine ? 'Keine Verbindung. Ich versuche es weiter …' : conn.hostAway ? `${view.host} ist gerade nicht erreichbar. Ist die Seite dort noch offen?` : '';
   document.body.classList.toggle('offline', !!msg);
   document.body.dataset.banner = msg;
 }
-setInterval(banner, 2000);
+setInterval(banner, 1000);
+addEventListener('offline', banner);
+addEventListener('online', banner);
 
 // Bildschirm anlassen: schläft das Handy des Gastgebers ein, steht das Spiel
 let lock = null;
@@ -286,8 +290,8 @@ function trigger(i) {
 }
 function tapHand(c) {
   const g = view.game, acts = g.actions.filter(a => a.pick);
-  if (!acts.length) return;
-  if (g.playable && !g.playable.includes(c)) { toast('Die Karte passt gerade nicht.'); return; }
+  if (!acts.length || g.people[g.me].auto) return;
+  if (g.playable && !g.playable.includes(c)) { toast(g.why || 'Die Karte passt gerade nicht.'); return; }
   const max = Math.max(...acts.map(a => a.pick[1]));
   if (sel.includes(c)) {
     // Zweiter Tipp spielt die Karte, wenn es nur eine Möglichkeit gibt
@@ -300,14 +304,17 @@ function tapHand(c) {
   }
   table();
 }
+// Nach dem Schließen von Regeln oder Menü das Ergebnis wieder zeigen, sonst fehlt der Weg weiter
+function dismiss() { closeSheet(); if (view?.game?.over) openSheet({ kind: 'over' }); }
 const DO = {
-  close: closeSheet,
+  close: dismiss,
   rules: e => openSheet({ kind: 'rules', game: e.dataset.game }),
   pick: e => openSheet({ kind: 'pick', game: e.dataset.game, opts: { ...defaults(byId(e.dataset.game)), ...(store.get('hk_opts') || {})[e.dataset.game] } }),
   menu: () => openSheet({ kind: 'menu' }),
   bot: () => conn.addBot(),
   kick: e => { const p = view.players.find(x => x.id === e.dataset.id); if (p.bot) conn.remove(p.id); else ask(`${p.name} vom Tisch nehmen?`, 'Die Person kann mit demselben Handy nicht wieder an diesen Tisch.', 'Vom Tisch nehmen', () => conn.remove(p.id)); },
   auto: e => conn.toggleAuto(e.dataset.id),
+  self: () => conn.self(),
   start: () => {
     const { game, opts } = sheet;
     store.set('hk_opts', { ...store.get('hk_opts'), [game]: opts });
@@ -318,8 +325,11 @@ const DO = {
   abort: () => ask('Spiel abbrechen?', 'Die laufende Runde ist dann weg, alle bleiben am Tisch.', 'Spiel abbrechen', () => conn.toLobby()),
   yes: () => { const f = sheet.fn; closeSheet(); f(); },
   leave: () => {
-    if (conn?.isHost) ask('Tisch auflösen?', 'Alle Mitspieler fliegen raus und der QR-Code gilt nicht mehr.', 'Tisch auflösen', () => { conn.close(); conn = null; view = null; home(); });
-    else { conn?.leave(); conn = null; view = null; store.set('hk_joined', null); closeSheet(); history.replaceState(null, '', location.pathname); home(); }
+    if (conn?.isHost) ask('Tisch auflösen?', 'Alle Mitspieler fliegen raus und der QR-Code gilt nicht mehr.', 'Tisch auflösen', () => { conn.close(); conn = null; view = null; home(); banner(); });
+    else {
+      const go = () => { conn?.leave(); conn = null; view = null; store.set('hk_joined', null); closeSheet(); history.replaceState(null, '', location.pathname); home(); banner(); };
+      if (view) ask('Vom Tisch aufstehen?', 'Zum Zurückkommen musst du den QR-Code noch einmal scannen.', 'Aufstehen', go); else go();
+    }
   },
   resume: () => openTable(savedHost()),
   share: async () => {
@@ -343,7 +353,7 @@ document.addEventListener('click', ev => {
   else if (d.av) { me.av = +d.av; document.querySelectorAll('.av').forEach((b, i) => { b.classList.toggle('on', i === me.av); b.setAttribute('aria-pressed', i === me.av); }); }
 });
 document.addEventListener('submit', ev => { ev.preventDefault(); if (saveMe()) { if (target()) joinTable(); else { forgetHost(); openTable(); } } });
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && sheet && sheet.kind !== 'over') closeSheet(); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && sheet && sheet.kind !== 'over') dismiss(); });
 addEventListener('resize', () => { if (view?.game) table(); });
 addEventListener('hashchange', () => location.reload());
 
@@ -351,6 +361,6 @@ addEventListener('hashchange', () => location.reload());
 {
   const t = target();
   if (t && me.name && store.get('hk_joined') === t.room) joinTable();
-  else if (!t && savedHost()?.game) openTable(savedHost());
+  else if (!t && Date.now() - savedHost()?.v < 24 * 3600e3) openTable(savedHost());
   else home();
 }

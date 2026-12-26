@@ -52,11 +52,12 @@ export class Host {
         this.d.players.push(p);
         this.checkOnline(true);
         this.changed();
-      } else if (wasAway) { this.checkOnline(true); this.changed(); }
+      } else if (wasAway) { p.auto = false; this.checkOnline(true); this.changed(); }
       else if (m.v !== this.d.v) this.push(p);
       else this.net.send('p/' + m.id, { t: 'ok' });
       return;
     }
+    if (m.t === 'self') { const p = this.player(m.id); if (p?.auto) { p.auto = false; this.changed(); } return; }
     if (m.t === 'act') {
       const p = this.player(m.id);
       if (!p) return;
@@ -162,7 +163,12 @@ export class Host {
       try { g.s = applyAction(g.id, g.s, p, botAction(g.id, g.s, p)); this.changed(); } catch (e) { console.error('Computerzug', e); }
     }, 1300);
   }
-  close() { clearTimeout(this.timer); clearInterval(this.watch); this.net.close(); forgetHost(); }
+  self() { this.me.auto = false; this.changed(); }
+  close() {
+    clearTimeout(this.timer); clearInterval(this.watch); forgetHost();
+    this.d.players.forEach(p => { if (!p.host && !p.bot) this.net.send('p/' + p.id, { t: 'end' }); });
+    setTimeout(() => this.net.close(), 400);
+  }
 }
 
 export class Guest {
@@ -180,7 +186,7 @@ export class Guest {
   hello() { this.net.send('h', { t: 'hello', id: this.me.id, name: this.me.name, av: this.me.av, v: this.v }); }
   receive(m) {
     this.last = Date.now();
-    if (m.t === 'kick' || m.t === 'full') { this.close(); this.onEnd(m.t); return; }
+    if (['kick', 'full', 'end'].includes(m.t)) { this.close(); this.onEnd(m.t); return; }
     if (m.t !== 'view' || m.view.v < this.v) return;
     this.v = m.view.v;
     if (this.pending && m.view.acks.includes(this.pending.aid)) {
@@ -192,9 +198,11 @@ export class Guest {
   act(a) {
     if (this.pending) return;
     this.pending = { aid: randomId(6), a };
+    this.sentAt = Date.now();
     this.sendAct();
   }
   sendAct() { if (this.pending) this.net.send('h', { t: 'act', id: this.me.id, ...this.pending }); }
+  self() { this.net.send('h', { t: 'self', id: this.me.id }); }
   leave() { this.net.send('h', { t: 'bye', id: this.me.id }); setTimeout(() => this.close(), 300); }
   close() { clearInterval(this.beat); clearInterval(this.retry); this.net.close(); }
 }

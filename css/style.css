@@ -123,6 +123,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .mini .card { --w: 30px; border-radius: 4px; } .mini .card + .card { margin-left: -5px; }
 .mini .card .ix { left: 0; right: 0; width: auto; top: 3px; } .mini .card .mid { display: none; } .mini .card .ix b { font-size: 1rem; } .mini .card .ix i { font-size: .9rem; }
 .dense .avatar { display: none; }
+/* Viele Mitspieler: Tischmitte geht vor */
+.dense ~ .table { padding: 8px 0; gap: 8px 16px; min-height: 0; } .dense ~ .table .say strong { font-size: 1.7rem; }
+.dense ~ .mine:not(.turn) { position: static; }
 
 .table { flex: 1; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 14px 22px; padding: 14px 0; min-height: 170px; }
 .lab { text-align: center; margin-top: 6px; font-size: .95rem; }
@@ -144,7 +147,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .trick figure { margin: 0; display: grid; justify-items: center; gap: 4px; } .trick figcaption { font-size: .9rem; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trick .win .card { box-shadow: 0 0 0 4px var(--gelb); } .trick .win figcaption { color: var(--gelb); font-weight: 700; }
 .blind { width: 100%; } .blind .lab { margin: 0 0 10px; font-weight: 700; font-size: 1.1rem; }
-.pyr { display: grid; gap: 5px; justify-items: center; } .pyr > div { display: flex; gap: 5px; align-items: center; position: relative; } .pyr b { position: absolute; left: -20px; font: 800 1.2rem var(--sign); }
+.pyr { display: grid; gap: 5px; justify-items: center; } .pyr > div { display: flex; gap: 5px; align-items: center; position: relative; } .pyr > div > b { position: absolute; left: -20px; font: 800 1.2rem var(--sign); }
 .pyr .card { --w: 38px; } .pyr .card .mid { display: none; }
 .score { background: var(--nacht); border-radius: 12px; padding: 14px 16px; min-width: min(320px, 100%); } .score table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; } .score th { text-align: left; } .score td { text-align: right; padding: 5px 0 5px 12px; } .score td:last-child { font-weight: 700; }
 .last { text-align: center; font-size: .95rem; min-height: 1.45em; padding: 0 4px 8px; color: var(--eis); }
@@ -177,4 +180,16 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .log li { padding: 6px 0; border-bottom: 1px solid var(--eis); }
 #toast { position: fixed; z-index: 70; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translate(-50%, -20px); opacity: 0; pointer-events: none; background: #fff; color: var(--tinte); font-weight: 700; padding: 12px 18px; border-radius: 10px; box-shadow: 0 6px 24px rgb(5 20 32 / .5); transition: .18s; width: max-content; max-width: calc(100vw - 32px); text-align: center; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
+/* Kleine Handys und Querformat: Platz für die Tischmitte */
+@media (max-height: 600px) {
+  .play .bar { margin-bottom: 6px; } .play .bar h1 { font-size: 1.4rem; }
+  .table { padding: 8px 0; gap: 8px 14px; min-height: 0; } .table .row .card:not(.small), .table .card:not(.small) { --w: 54px; }
+  .say strong { font-size: 1.7rem; } .last { padding-bottom: 4px; } .lab { margin-top: 3px; }
+  .status { font-size: 1.1rem; margin-bottom: 0; } .hand { margin: 16px auto 8px; } .mine { padding-top: 4px; }
+}
+@media (max-height: 429px) {
+  .mine { display: grid; grid-template-columns: minmax(0, 1fr) 178px; gap: 0 12px; align-items: center; }
+  .mine > * { grid-column: 1; } .mine .hand { margin-left: 0; } .mine .acts { grid-column: 2; grid-row: 1 / span 4; }
+}
+@media (max-width: 350px) { .score { padding: 10px; font-size: .95rem; } .score td { padding-left: 8px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }

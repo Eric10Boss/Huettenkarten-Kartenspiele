@@ -1,4 +1,4 @@
-import { deck, rank, val, need, log, finish, range, rnd, sum } from '../cards.js';
+import { deck, rank, val, RANKS, RANK_NAME, need, log, finish, range, rnd, sum } from '../cards.js';
 
 // Handwert als vergleichbare Zahl; die ersten Stellen sind die Kategorie
 function five(cs) {
@@ -6,11 +6,12 @@ function five(cs) {
   const cnt = {};
   v.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; });
   const g = Object.entries(cnt).map(([x, n]) => [n, +x]).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
-  const flush = cs.every(c => c[0] === cs[0][0]);
+  const flush = cs.length === 5 && cs.every(c => c[0] === cs[0][0]);
   let hi = g.length === 5 && v[0] - v[4] === 4 ? v[0] : -1;
   if (g.length === 5 && v[0] === 12 && v[1] === 3) hi = 3; // A-2-3-4-5
-  const cat = flush && hi >= 0 ? 8 : g[0][0] === 4 ? 7 : g[0][0] === 3 && g[1][0] === 2 ? 6 : flush ? 5 : hi >= 0 ? 4 : g[0][0] === 3 ? 3 : g[0][0] === 2 && g[1][0] === 2 ? 2 : g[0][0] === 2 ? 1 : 0;
+  const cat = flush && hi >= 0 ? 8 : g[0][0] === 4 ? 7 : g[0][0] === 3 && g[1]?.[0] === 2 ? 6 : flush ? 5 : hi >= 0 ? 4 : g[0][0] === 3 ? 3 : g[0][0] === 2 && g[1]?.[0] === 2 ? 2 : g[0][0] === 2 ? 1 : 0;
   const kick = hi >= 0 ? [hi, 0, 0, 0, 0] : g.flatMap(([n, x]) => Array(n).fill(x));
+  while (kick.length < 5) kick.push(0);
   return kick.reduce((a, x) => a * 13 + x, cat);
 }
 export function best(cs) {
@@ -21,6 +22,12 @@ export function best(cs) {
 }
 const CAT = ['Höchste Karte', 'Ein Paar', 'Zwei Paare', 'Drilling', 'Straße', 'Flush', 'Full House', 'Vierling', 'Straight Flush'];
 const catOf = v => CAT[Math.floor(v / 13 ** 5)];
+// Handwert in Worten, z. B. „Paar Könige“
+function describe(v) {
+  const k = []; for (let i = 0, x = v; i < 5; i++) { k.unshift(x % 13); x = Math.floor(x / 13); }
+  const one = i => RANK_NAME[RANKS[k[i]]], many = i => ({ Bube: 'Buben', Dame: 'Damen', 'König': 'Könige', Ass: 'Asse' })[one(i)] || `${one(i)}er`;
+  return [`Höchste Karte ${one(0)}`, `Paar ${many(0)}`, `Zwei Paare: ${many(0)} und ${many(2)}`, `Drilling ${many(0)}`, `Straße bis ${one(0)}`, `Flush bis ${one(0)}`, `Full House: ${many(0)} und ${many(3)}`, `Vierling ${many(0)}`, `Straight Flush bis ${one(0)}`][Math.floor(v / 13 ** 5)];
+}
 const live = s => range(s.n).filter(p => s.hands[p].length && !s.folded[p]);
 const can = s => live(s).filter(p => s.chips[p] > 0);
 const nxt = (s, p, ok) => { for (let k = 1; k <= s.n; k++) { const q = (p + k) % s.n; if (ok(q)) return q; } return null; };
@@ -47,7 +54,8 @@ function progress(s) {
   if (live(s).length === 1) return showdown(s);
   const q = nxt(s, s.turn, p => can(s).includes(p) && (!s.acted[p] || s.bet[p] < s.cur));
   // Wer allein noch Chips hat und schon mitgegangen ist, muss nichts mehr entscheiden
-  if (q !== null && !(can(s).length === 1 && s.bet[q] >= s.cur)) { s.turn = q; return; }
+  const rival = q === null ? 0 : Math.max(...live(s).filter(p => p !== q).map(p => s.bet[p]));
+  if (q !== null && !(can(s).length === 1 && s.bet[q] >= rival)) { s.turn = q; return; }
   s.turn = null;
   s.auto = { ms: 1300 };
 }
@@ -69,8 +77,15 @@ function showdown(s) {
   }
   won.forEach((x, p) => { s.chips[p] += x; });
   const w = L.filter(p => won[p] - s.total[p] > 0 || (L.length === 1));
-  s.res = { won, show, text: (w.length ? w : L).map(p => `${s.names[p]} gewinnt ${won[p]}${show ? ` mit ${catOf(score[p])}` : ''}`), hand: show ? Object.fromEntries(L.map(p => [p, catOf(score[p])])) : {} };
-  s.res.text.forEach(t => log(s, t + '.'));
+  const W = w.length ? w : L;
+  const tight = p => L.some(q => !W.includes(q) && describe(score[q]) === describe(score[p]));
+  const how = p => show ? `${describe(score[p])}${tight(p) ? ' und die bessere Beikarte' : ''}` : 'Alle anderen haben gepasst';
+  const split = W.length > 1 && W.every(p => won[p] === won[W[0]] && score[p] === score[W[0]]);
+  const text = split ? ['Geteilter Topf', `${W.map(p => s.names[p]).join(' und ')} bekommen je ${won[W[0]]}: ${how(W[0])}`]
+    : [`${s.names[W[0]]} gewinnt ${won[W[0]]}`, how(W[0]), ...W.slice(1).map(p => `${s.names[p]} gewinnt ${won[p]}: ${how(p)}`)];
+  s.res = { won, show, text, hand: show ? Object.fromEntries(L.map(p => [p, catOf(score[p])])) : {} };
+  log(s, split ? `${text[1]}.` : `${text[0]}: ${text[1]}.`);
+  if (!split) text.slice(2).forEach(t => log(s, `${t}.`));
   const bust = range(s.n).filter(p => s.hands[p].length && !s.chips[p]).sort((a, b) => s.total[a] - s.total[b]);
   s.outs.push(...bust);
   s.turn = null;
@@ -101,6 +116,7 @@ export default {
       s.did[p] = !call ? 'schiebt' : s.chips[p] ? 'geht mit' : 'All-in';
       log(s, `${s.names[p]} ${s.did[p] === 'All-in' ? 'ist All-in' : s.did[p]}.`);
     } else if (a.a === 'raise') {
+      need(can(s).some(q => q !== p), 'Alle anderen sind schon All-in.');
       const to = a.v?.[0], max = s.bet[p] + s.chips[p];
       need(Number.isInteger(to) && to <= max && to > s.cur && (to >= s.cur + s.inc || to === max), 'Dieser Einsatz geht nicht.');
       put(s, p, to - s.bet[p]);
@@ -137,7 +153,7 @@ export default {
       const opts = [];
       const add = (x, l) => { x = Math.round(x / 10) * 10; if (x >= lo && x < max && !opts.some(o => o[0] === x)) opts.push([x, `${l}: ${x}`]); };
       add(lo, 'Minimum'); add(s.cur + after / 2, 'Halber Topf'); add(s.cur + after, 'Ganzer Topf'); add(s.cur + after * 2, 'Doppelter Topf');
-      if (max > s.cur) { opts.push([max, `All-in: ${max}`]); actions.push({ id: 'raise', label: 'Erhöhen', choose: [{ title: 'Auf wie viel erhöhst du?', opts }] }); }
+      if (max > s.cur && can(s).some(q => q !== p)) { opts.push([max, `All-in: ${max}`]); actions.push({ id: 'raise', label: 'Erhöhen', choose: [{ title: 'Auf wie viel erhöhst du?', opts }] }); }
     }
     return {
       seats: range(s.n).map(i => ({
@@ -145,8 +161,8 @@ export default {
         cards: s.res?.show && !s.folded[i] && s.hands[i].length && i !== p ? s.hands[i] : null,
       })),
       center: [
-        { k: 'text', big: s.res ? s.res.text[0] : `${pot} im Topf`, small: s.res ? s.res.text.slice(1).join(', ') : `Hand ${s.no}, Blinds ${s.big / 2}/${s.big}`, tone: s.res ? 'good' : '' },
         { k: 'cards', cards: [...s.board, ...Array(5 - s.board.length).fill('')] },
+        { k: 'text', big: s.res ? s.res.text[0] : `${pot} im Topf`, small: s.res ? s.res.text.slice(1).join('. ') : `Hand ${s.no}, Blinds ${s.big / 2}/${s.big}`, tone: s.res ? 'good' : '' },
       ],
       hand: p == null ? [] : s.hands[p], actions,
       foot: p == null ? '' : `${s.chips[p]} Chips${s.board.length >= 3 && s.hands[p].length ? `, du hast: ${catOf(best([...s.hands[p], ...s.board]))}` : ''}`,
@@ -157,11 +173,11 @@ export default {
     const pair = rank(h[0]) === rank(h[1]);
     let str;
     if (!s.board.length) str = (val(h[0]) + val(h[1])) / 24 + (pair ? 0.5 : 0) + (h[0][0] === h[1][0] ? 0.08 : 0);
-    else { const c = Math.floor(best([...h, ...s.board]) / 13 ** 5); const b = s.board.length === 5 ? Math.floor(best(s.board) / 13 ** 5) : 0; str = c > b ? 0.45 + c * 0.17 : 0.2 + Math.max(val(h[0]), val(h[1])) / 60; }
+    else { const c = Math.floor(best([...h, ...s.board]) / 13 ** 5); const b = s.board.length ? Math.floor(best(s.board) / 13 ** 5) : 0; str = c > b ? 0.45 + c * 0.17 : 0.2 + Math.max(val(h[0]), val(h[1])) / 60; }
     str += (rnd(20) - 8) / 100;
     const price = call / (s.chips[p] + 1);
     const lo = s.cur + s.inc;
-    if (str > 0.9 && rnd(2) && s.bet[p] + s.chips[p] > lo) return { a: 'raise', v: [str > 1.2 && rnd(3) === 0 ? s.bet[p] + s.chips[p] : lo] };
+    if (str > 0.9 && rnd(2) && can(s).some(q => q !== p) && s.bet[p] + s.chips[p] > lo) return { a: 'raise', v: [str > 1.2 && rnd(3) === 0 ? s.bet[p] + s.chips[p] : lo] };
     if (!call || str > 0.35 + price * 0.8) return { a: 'call' };
     return { a: 'fold' };
   },

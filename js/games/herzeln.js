@@ -106,6 +106,8 @@ export default {
         : s.pass ? [{ k: 'text', big: 'Karten weitergeben', small: `3 Karten ${dirName(s)}` }]
           : [{ k: 'trick', plays: s.trick, win: s.trickEnd, n: s.n }],
       hand, actions, playable: my ? legal(s, p) : null, fresh: s.got && s.first && !s.trick.length && p != null ? s.got[p] : [],
+      why: !my ? '' : s.first && !s.trick.length ? `Du musst mit ${cardName(s.low)} beginnen.` : !s.trick.length ? 'Mit Herz darfst du erst rauskommen, wenn schon eins abgeworfen wurde.'
+        : hand.some(c => suit(c) === suit(s.trick[0].c)) ? `Du musst ${SUIT_NAME[suit(s.trick[0].c)]} bedienen.` : 'Im ersten Stich sind Punktekarten verboten.',
       hint: passing ? `Gib ${s.names[(p + s.dir) % s.n]} drei Karten, die du loswerden willst.` : '',
     };
   },

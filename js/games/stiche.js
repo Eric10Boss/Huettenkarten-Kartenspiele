@@ -87,7 +87,8 @@ export default {
             : { k: 'trick', plays: s.trick, win: s.trickEnd, n: s.n }],
       hand, actions, playable: my && s.phase === 'play' ? follow(hand, s.trick) : null,
       hint: my ? (s.phase === 'bid' ? 'Schau dir deine Karten an und sag deine Stiche an.' : '') : '',
-      foot: s.phase === 'play' && p != null ? `${SUIT_SIGN[s.trump]} Trumpf. Du hast ${s.won[p]} von ${s.bids[p]} Stichen.` : '',
+      foot: s.phase === 'play' && !s.summary ? `Trumpf ${SUIT_SIGN[s.trump]}` : '',
+      why: s.trick.length ? `Du musst ${SUIT_NAME[suit(s.trick[0].c)]} bedienen.` : '',
     };
   },
   bot(s, p) {

@@ -25,7 +25,7 @@ export default {
   ],
   init(n, opts) {
     const s = { n, opts, fin: [], turn: rnd(n), shown: null, fresh: null };
-    s.hands = dealAll(deck(n <= 5 ? '7' : '2').filter(c => c !== 'CJ0'), n);
+    s.hands = dealAll(deck(n === 4 || n === 5 ? '7' : '2').filter(c => c !== 'CJ0'), n);
     range(n).forEach(p => pairs(s, p));
     s.hands.forEach((h, p) => { if (!h.length && !s.fin.includes(p)) s.fin.push(p); });
     if (!s.hands[s.turn].length) s.turn = nextOf(s, s.turn, has(s));
@@ -49,7 +49,7 @@ export default {
     if (!s.hands[q].length) { s.fin.push(q); log(s, `${s.names[q]} ist gerettet.`); }
     s.hands[p].push(c);
     const f = pairs(s, p);
-    s.fresh = { p, c };
+    s.fresh = { p, c, q };
     s.shown = f.length ? { p, cards: f[0] } : null;
     log(s, f.length ? `${s.names[p]} zieht bei ${s.names[q]} und legt ein Paar ab: ${RANK_NAME[rank(c)]}.` : `${s.names[p]} zieht bei ${s.names[q]}. Kein Paar.`);
     if (f.length && !s.hands[p].length) log(s, `${s.names[p]} ist gerettet.`);
@@ -60,6 +60,7 @@ export default {
   view(s, p) {
     const my = p === s.turn;
     const q = nextOf(s, s.turn, has(s));
+    const lost = p != null && s.fresh?.q === p && !s.over ? `${s.names[s.fresh.p]} hat dir ${cardName(s.fresh.c)} abgenommen. ` : '';
     const f = p != null && s.fresh?.p === p && s.hands[p].includes(s.fresh.c) ? [s.fresh.c] : [];
     return {
       seats: s.hands.map((h, i) => ({ n: h.length, out: !h.length, tag: h.length ? '' : 'gerettet' })),
@@ -69,7 +70,7 @@ export default {
           : { k: 'text', big: `${s.names[s.turn]} zieht`, small: `bei ${q === p ? 'dir' : s.names[q]}` },
       ],
       hand: p == null ? [] : byRank(s.hands[p]), fresh: f, actions: [],
-      hint: f.length ? `Du hast ${cardName(f[0])} gezogen.` : my ? 'Tippe eine verdeckte Karte an.' : '',
+      hint: f.length ? `Du hast ${cardName(f[0])} gezogen.` : lost + (my ? 'Tippe eine verdeckte Karte an.' : ''),
     };
   },
   bot(s, p) { return { a: 'draw', i: rnd(s.hands[nextOf(s, p, has(s))].length) }; },

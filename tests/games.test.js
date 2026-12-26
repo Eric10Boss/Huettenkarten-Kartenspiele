@@ -61,3 +61,21 @@ test('Poker: Side-Pot', () => {
   const x = applyAuto('poker', s);
   assert.deepEqual(x.chips, [300, 800, 500]);
 });
+
+test('Poker: niemand entscheidet gegen einen All-in-Gegner, den er schon bezahlt hat', () => {
+  const s = createGame('poker', names(2));
+  Object.assign(s, { chips: [990, 0], bet: [10, 10], total: [10, 10], cur: 20, acted: [false, false], folded: [false, false], turn: 1, auto: null });
+  s.chips[1] = 5; s.turn = 1;
+  const x = applyAction('poker', s, 1, { a: 'call' });
+  assert.equal(x.turn, 0); // hier fehlen noch 5
+  assert.throws(() => applyAction('poker', x, 0, { a: 'raise', v: [100] }), /All-in/);
+});
+
+test('Lügen: ein verspäteter Ruf trifft nicht den Falschen', () => {
+  const s = createGame('luegen', names(3), { all: 1 });
+  Object.assign(s, { hands: [['H70', 'D80'], ['S70', 'SQ0'], ['HK0', 'DK0']], gone: [], fin: [], turn: 0 });
+  const a = applyAction('luegen', s, 0, { a: 'lay', cards: ['H70'], v: ['7'] });
+  const b = applyAction('luegen', a, 1, { a: 'lay', cards: ['SQ0'] });
+  assert.throws(() => applyAction('luegen', b, 2, { a: 'doubt', v: [1] }), /Zu spät/);
+  assert.ok(applyAction('luegen', b, 2, { a: 'doubt', v: [2] }).reveal.lie);
+});

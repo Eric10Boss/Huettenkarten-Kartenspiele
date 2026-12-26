@@ -65,7 +65,7 @@ export default {
       s.last = { p, c, ok };
       log(s, `${s.names[p]} zieht ${cardName(c)}: ${ok ? `richtig, verteilt ${u(s, n)}` : `falsch, bekommt ${u(s, n)}`}.`);
       if (ok) s.give[p] = n;
-      else { s.got[p] += n; s.note = `${s.names[p]} bekommt ${u(s, n)}`; after(s); }
+      else { s.got[p] += n; s.note = `${s.names[p]} bekommt ${u(s, n)}`; s.auto = { ms: 1900 }; }
       return;
     }
     const c = flip(s), prev = s.bus.at(-1);
@@ -81,7 +81,8 @@ export default {
       finish(s, `Endstation! ${s.names[s.turn]} war Busfahrer`, order.map(p => ({ p, text: u(s, s.got[p]) + (p === s.turn ? ', Busfahrer' : '') })), win);
       return;
     }
-    if (s.phase === 'bus') { s.bus = [flip(s)]; s.crash = false; s.note = ''; return; }
+    if (s.phase === 'ask') { s.note = ''; s.last = null; after(s); return; }
+    if (s.phase === 'bus') { s.rides = (s.rides || 1) + 1; s.bus = [flip(s)]; s.crash = false; s.note = ''; return; }
     s.note = '';
     if (s.open >= 10) {
       const max = Math.max(...s.hands.map(h => h.length));
@@ -106,15 +107,17 @@ export default {
     const giving = Object.keys(s.give).length > 0;
     const my = p === s.turn && !giving && s.phase !== 'pyramid' && !s.crash && !s.arrived;
     const actions = [];
-    if (g) actions.push({ id: 'give', label: `${u(s, g)} verteilen`, style: 'primary', choose: [{ title: `Wer bekommt ${u(s, g)}?`, opts: others(s, p) }] });
+    if (g && s.n === 2) actions.push({ id: 'give', v: [1 - p], label: `${s.names[1 - p]} ${u(s, g)} geben`, style: 'primary' });
+    else if (g) actions.push({ id: 'give', label: `${u(s, g)} verteilen`, style: 'primary', choose: [{ title: `Wer bekommt ${u(s, g)}?`, opts: others(s, p) }] });
     if (my) for (const [v, label] of answers(s)) actions.push({ id: 'guess', v: [v], label, style: 'primary' });
     const center = [];
     if (s.phase === 'ask') {
-      center.push({ k: 'text', big: Q[s.q], small: giving ? `${s.names[s.turn]} hat richtig geraten` : `${s.names[s.turn]} rät` });
+      if (s.last?.p === s.turn && !s.last.ok) center.push({ k: 'text', big: 'Falsch!', small: `${s.names[s.turn]} hat danebengelegen`, tone: 'bad' });
+      else center.push({ k: 'text', big: giving ? 'Richtig!' : Q[s.q], tone: giving ? 'good' : '', small: giving ? `${s.names[s.turn]} hat richtig geraten` : `${s.names[s.turn]} rät` });
       center.push({ k: 'cards', cards: s.hands[s.turn].length ? s.hands[s.turn] : [''], label: `Karten von ${s.names[s.turn]}` });
     } else if (s.phase === 'pyramid') center.push({ k: 'pyr', cards: s.pyr.map((c, i) => i < s.open ? c : ''), rows: [4, 3, 2, 1] });
     else {
-      center.push({ k: 'text', big: s.arrived ? 'Geschafft!' : 'Busfahrt', small: `${s.names[s.turn]} fährt, Versuch ${Math.min(4, s.bus.length)} von 4`, tone: s.arrived ? 'good' : s.crash ? 'bad' : '' });
+      center.push({ k: 'text', big: s.arrived ? 'Geschafft!' : 'Busfahrt', small: `${s.names[s.turn]} fährt: Karte ${Math.min(4, s.bus.length)} von 4, Fahrt Nr. ${s.rides || 1}`, tone: s.arrived ? 'good' : s.crash ? 'bad' : '' });
       center.push({ k: 'cards', cards: [...s.bus, ...Array(Math.max(0, 5 - s.bus.length)).fill('')] });
     }
     if (s.note) center.push({ k: 'text', big: '', small: s.note });

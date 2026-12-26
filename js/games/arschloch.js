@@ -1,4 +1,4 @@
-import { deck, dealAll, byRank, rank, val, RANK_NAME, countName, need, take, nextOf, log, finish, range, rnd } from '../cards.js';
+import { deck, dealAll, byRank, rank, val, RANK_NAME, countName, cardName, need, take, nextOf, log, finish, range, rnd } from '../cards.js';
 
 const active = s => range(s.n).filter(p => !s.fin.includes(p));
 export const role = (n, i) => i === 0 ? 'Präsident' : i === n - 1 ? 'Arschloch' : n >= 4 && i === 1 ? 'Vize-Präsident' : n >= 4 && i === n - 2 ? 'Vize-Arschloch' : 'Neutral';
@@ -29,7 +29,7 @@ export default {
     ['Karten', '32 Karten bei 3 und 4 Spielern, 52 Karten ab 5 Spielern.'],
   ],
   init(n, opts, prev) {
-    const s = { n, opts, hands: dealAll(deck(n <= 4 ? '7' : '2'), n), trick: null, passed: Array(n).fill(false), fin: [], turn: rnd(n), give: {}, prev: prev || null };
+    const s = { n, opts, hands: dealAll(deck(n <= 4 ? '7' : '2'), n), trick: null, passed: Array(n).fill(false), fin: [], turn: rnd(n), give: {}, prev: prev || null, swap: {} };
     if (prev) {
       s.turn = prev[n - 1];
       s.give[prev[0]] = { n: 2, to: prev[n - 1] };
@@ -39,6 +39,7 @@ export default {
         s.hands[g.to] = take(s.hands[g.to], best);
         s.hands[top].push(...best);
         g.got = best;
+        s.swap[g.to] = { from: +top, lost: best, back: [] };
       }
     }
     return s;
@@ -52,6 +53,7 @@ export default {
       s.hands[p] = take(s.hands[p], a.cards);
       s.hands[g.to].push(...a.cards);
       delete s.give[p];
+      if (s.swap?.[g.to]) s.swap[g.to].back = a.cards;
       log(s, `${s.names[p]} gibt ${s.names[g.to]} ${g.n === 1 ? 'eine Karte' : g.n + ' Karten'} zurück.`);
       return;
     }
@@ -72,6 +74,7 @@ export default {
       need(val(cs[0]) > val(s.trick.cards[0]), `Du musst höher als ${RANK_NAME[s.trick.rank]} legen.`);
     }
     s.hands[p] = rest;
+    delete s.swap?.[p];
     s.trick = { cards: cs, rank: rank(cs[0]), by: p };
     log(s, `${s.names[p]} legt ${countName(cs.length, rank(cs[0]))}.`);
     if (!rest.length) { s.fin.push(p); log(s, `${s.names[p]} ist fertig: ${role(s.n, s.fin.length - 1)}!`); }
@@ -89,6 +92,8 @@ export default {
     const hand = p == null ? [] : byRank(s.hands[p]);
     const t = s.trick;
     let playable = null;
+    const w = p != null && s.swap?.[p];
+    const lost = w && `${s.names[w.from]} hat dir ${w.lost.map(cardName).join(' und ')} abgenommen.`;
     if (my) playable = t ? groups(hand).filter(x => x.length >= t.cards.length && val(x[0]) > val(t.cards[0])).flat() : hand;
     const actions = [];
     if (g) actions.push({ id: 'give', label: `${g.n} ${g.n > 1 ? 'Karten' : 'Karte'} abgeben`, pick: [g.n, g.n], style: 'primary' });
@@ -101,8 +106,9 @@ export default {
       center: giving ? [{ k: 'text', big: 'Kartentausch', small: 'Die Oberen geben Karten zurück' }]
         : t ? [{ k: 'cards', cards: t.cards, label: `von ${s.names[t.by]}` }]
           : [{ k: 'text', big: 'Neuer Stich', small: `${s.names[s.turn]} kommt raus` }],
-      hand, playable, actions, fresh: g ? g.got : [],
-      hint: g ? `Du hast die besten Karten von ${s.names[g.to]} bekommen. Gib ${g.n} zurück.` : my ? (t ? (playable.length ? '' : 'Du kannst nicht höher legen.') : 'Leg eine oder mehrere gleiche Karten.') : '',
+      hand, playable, actions, fresh: g ? g.got : w ? w.back : [],
+      why: t ? `Du brauchst ${t.cards.length > 1 ? `${t.cards.length} gleiche Karten` : 'eine Karte'} über ${RANK_NAME[t.rank]}.` : '',
+      hint: g ? `Du hast die besten Karten von ${s.names[g.to]} bekommen. Gib ${g.n} zurück.` : lost && (giving || !t) ? lost + (my ? ' Du kommst raus.' : '') : my ? (t ? (playable.length ? '' : 'Du kannst nicht höher legen.') : 'Leg eine oder mehrere gleiche Karten.') : '',
     };
   },
   bot(s, p) {
