@@ -51,7 +51,7 @@ function home() {
       <button class="btn primary big">${join ? 'Mitspielen' : 'Tisch aufmachen'}</button>
       ${old ? `<button type="button" class="btn big" data-do="resume">Zurück zu deinem Tisch</button>` : ''}
     </form>
-    <section class="games"><h2>Zwölf Spiele mit Regeln</h2>${legend()}${gameList('rules')}</section>`;
+    <section class="games"><h2>Dreizehn Spiele mit Regeln</h2>${legend()}${gameList('rules')}</section>`;
 }
 const legend = () => `<p class="legend"><span><i class="disc blau"></i>leicht</span><span><i class="disc rot"></i>mittel</span><span><i class="disc schwarz"></i>knifflig</span><span>Zahl = Spieler</span></p>`;
 const gameList = mode => `<ul class="glist">${GAMES.map(g => {
@@ -172,7 +172,7 @@ function handHtml(g) {
     const left = (W - cw - step * (part.length - 1)) / 2;
     out += part.map((c, i) => {
       const dead = g.playable && !g.playable.includes(c);
-      return card(c, { act: `data-hand="${c}" aria-pressed="${sel.includes(c)}"`, cls: `${sel.includes(c) ? 'sel' : ''} ${dead ? 'dead' : ''} ${g.fresh?.includes(c) ? 'fresh' : ''} ${isNew(c)}`, style: `left:${(left + i * step).toFixed(1)}px;top:${r * 46}px;width:${cw}px` });
+      return card(c, { act: `data-hand="${c}" aria-pressed="${sel.includes(c)}"`, cls: `${sel.includes(c) ? 'sel' : ''} ${dead ? 'dead' : ''} ${g.trump?.includes(c) ? 'trumpf' : ''} ${g.fresh?.includes(c) ? 'fresh' : ''} ${isNew(c)}`, style: `left:${(left + i * step).toFixed(1)}px;top:${r * 46}px;width:${cw}px` });
     }).join('');
   }
   return `<div class="hand" style="height:${cw * 1.45 + (rows - 1) * 46}px;width:${W}px">${out}</div>`;
@@ -215,6 +215,27 @@ function myLine(g) {
 // ---------- Blätter ----------
 function openSheet(s) { sheet = s; drawSheet(); layer.querySelector('h2')?.focus({ preventScroll: true }); }
 function closeSheet() { sheet = null; layer.innerHTML = ''; }
+// Einstellungen: ohne Gruppe direkt sichtbar, mit Gruppe zum Aufklappen
+function optHtml(o) {
+  const cur = sheet.opts[o.id], note = o.note ? `<small>${o.note}</small>` : '';
+  if (o.sw) return `<button class="sw" role="switch" aria-checked="${!!cur}" data-opt="${o.id}" data-vi="${cur ? 0 : 1}"><span><b>${o.label}</b>${note}</span><i></i></button>`;
+  return `<fieldset class="opt"><legend>${o.label}${note}</legend><div>${o.values.map(([v, l], i) => `<button data-opt="${o.id}" data-vi="${i}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div></fieldset>`;
+}
+function optionsHtml(G) {
+  const groups = [...new Set(G.options.map(o => o.group).filter(Boolean))], keep = G.options.filter(o => o.id === 'laps').map(o => o.id);
+  const same = p => G.options.every(o => keep.includes(o.id) || p.opts[o.id] === sheet.opts[o.id]);
+  return `${G.presets ? `<h3>Welche Regeln?</h3><div class="presets">${G.presets.map((p, i) => `<button data-preset="${i}" class="${same(p) ? 'on' : ''}" aria-pressed="${same(p)}"><b>${p.name}</b><small>${p.note}</small></button>`).join('')}</div>` : ''}
+    ${G.options.filter(o => !o.group).map(optHtml).join('')}
+    ${groups.length ? `<h3>Sonderregeln einzeln</h3><div class="groups">${groups.map(n => { const os = G.options.filter(o => o.group === n), sws = os.filter(o => o.sw || o.values[0][1] === 'Aus'), on = sws.filter(o => sheet.opts[o.id]).length; return `<details data-k="${n}"><summary>${n}${sws.length ? `<small>${on} von ${sws.length} an</small>` : ''}</summary><div>${os.map(optHtml).join('')}</div></details>`; }).join('')}</div>` : ''}`;
+}
+// Im laufenden Spiel: was der Gastgeber eingestellt hat
+function activeRules(G, opts) {
+  const val = o => o.values.find(v => v[0] === (opts[o.id] ?? o.def));
+  const on = G.options.filter(o => val(o) && val(o)[1] !== 'Aus');
+  if (!on.length) return '';
+  const groups = [...new Set(on.map(o => o.group || ''))];
+  return `<section class="active"><h3>So spielt ihr gerade</h3>${groups.map(n => `<p>${n ? `<b>${n}:</b> ` : ''}${on.filter(o => (o.group || '') === n).map(o => o.sw ? o.label : `${o.label.replace(/\?$/, '')}: ${val(o)[1]}`).join(', ')}</p>`).join('')}</section>`;
+}
 function drawSheet() {
   const g = view?.game, h = conn?.isHost;
   let body = '', closable = true;
@@ -223,11 +244,11 @@ function drawSheet() {
     const n = view?.players.length || 0, d = G.min - n;
     const rules = `<div class="rules">${G.rules.map(([t, x]) => `<h3>${t}</h3><p>${x}</p>`).join('')}</div>`;
     const facts = `<p class="facts"><span class="disc ${G.piste}">${G.min}–${G.max}</span>${PISTE[G.piste]}, ${G.min} bis ${G.max} Spieler, etwa ${G.time.replace('Min.', 'Minuten')}</p>`;
-    if (sheet.kind === 'rules') body = `<h2 tabindex="-1">${G.name}</h2>${facts}${rules}`;
+    if (sheet.kind === 'rules') body = `<h2 tabindex="-1">${G.name}</h2>${facts}${view?.game?.id === G.id ? activeRules(G, view.game.opts) : ''}${rules}`;
     else body = `<h2 tabindex="-1">${G.name}</h2><p>${G.tagline}</p>${facts}
-      ${G.options.map(o => `<fieldset class="opt"><legend>${o.label}</legend><div>${o.values.map(([v, l], i) => `<button data-opt="${o.id}" data-vi="${i}" class="${sheet.opts[o.id] === v ? 'on' : ''}" aria-pressed="${sheet.opts[o.id] === v}">${l}</button>`).join('')}</div></fieldset>`).join('')}
+      ${optionsHtml(G)}
       ${d > 0 ? `<p class="note">Es ${d === 1 ? 'fehlt noch einer' : `fehlen noch ${d}`}. Lass jemanden scannen oder setz einen Computergegner dazu.</p><button class="btn big" data-do="bot">Computergegner dazusetzen</button>` : n > G.max ? `<p class="note">Ihr seid ${n}, hier passen höchstens ${G.max} an den Tisch.</p>` : '<button class="btn primary big" data-do="start">Karten geben</button>'}
-      <details><summary>Regeln lesen</summary>${rules}</details>`;
+      <details data-k="rules"><summary>Regeln lesen</summary>${rules}</details>`;
   } else if (sheet.kind === 'choose') {
     const st = sheet.steps[sheet.v.length];
     const peek = ['bid', 'raise'].includes(sheet.out.a) ? `<div class="cs">${g.hand.map(c => card(c, { small: 1 })).join('')}</div>` : '';
@@ -241,15 +262,16 @@ function drawSheet() {
     body = `<h2 tabindex="-1">Menü</h2>
       ${h ? `<h3>Noch jemand will mitspielen?</h3><div class="invite small">${qr()}<p>Wer jetzt scannt, schaut zu und ist ab dem nächsten Spiel dabei.</p></div>
         <h3>Jemand ist weg?</h3><p>Lass den Computer übernehmen, bis er wieder da ist.</p><ul class="people">${view.players.filter(p => !p.bot).map(p => `<li class="${p.on ? '' : 'off'}"><span class="avatar">${AV[p.av]}</span><span class="who">${esc(p.name)}<small>${p.on ? 'verbunden' : 'nicht verbunden'}</small></span><button class="btn slim" data-do="auto" data-id="${esc(p.id)}">${p.auto ? 'Wieder selbst spielen' : 'Computer übernimmt'}</button></li>`).join('')}</ul>` : ''}
+      ${g.last ? `<h3>Letzter Stich</h3>${centerItem(g.last, g)}` : ''}
       <h3>Zuletzt passiert</h3><ul class="log">${g.log.slice(-10).reverse().map(t => `<li>${esc(t)}</li>`).join('')}</ul>
       ${h ? '<button class="btn danger big" data-do="abort">Spiel abbrechen</button>' : '<button class="btn danger big" data-do="leave">Vom Tisch aufstehen</button>'}`;
   } else if (sheet.kind === 'ask') {
     body = `<h2 tabindex="-1">${esc(sheet.title)}</h2><p>${esc(sheet.text)}</p><button class="btn danger big" data-do="yes">${esc(sheet.yes)}</button>`;
   }
-  const top = layer.querySelector('.sheet')?.scrollTop || 0, open = layer.querySelector('details')?.open;
+  const top = layer.querySelector('.sheet')?.scrollTop || 0, open = [...layer.querySelectorAll('details[open]')].map(d => d.dataset.k);
   layer.innerHTML = `<div class="shade" ${closable ? 'data-do="close"' : ''}></div><div class="sheet" role="dialog" aria-modal="true">${closable ? '<button class="x" data-do="close" aria-label="Schließen">✕</button>' : ''}${body}</div>`;
   layer.querySelector('.sheet').scrollTop = top;
-  if (open) layer.querySelector('details').open = true;
+  layer.querySelectorAll('details').forEach(d => { d.open = open.includes(d.dataset.k); });
 }
 const ask = (title, text, yes, fn) => openSheet({ kind: 'ask', title, text, yes, fn });
 
@@ -338,7 +360,7 @@ const DO = {
   },
 };
 document.addEventListener('click', ev => {
-  const e = ev.target.closest('[data-do],[data-act],[data-hand],[data-table],[data-draw],[data-choice],[data-opt],[data-av]');
+  const e = ev.target.closest('[data-do],[data-act],[data-hand],[data-table],[data-draw],[data-choice],[data-opt],[data-preset],[data-av]');
   if (!e || e.disabled) return;
   const d = e.dataset;
   if (d.do) DO[d.do]?.(e);
@@ -350,6 +372,7 @@ document.addEventListener('click', ev => {
     sheet.v.push(sheet.steps[sheet.v.length].opts[+d.choice][0]);
     if (sheet.v.length === sheet.steps.length) send({ ...sheet.out, v: sheet.v }); else drawSheet();
   } else if (d.opt) { const o = byId(sheet.game).options.find(x => x.id === d.opt); sheet.opts[d.opt] = o.values[+d.vi][0]; drawSheet(); }
+  else if (d.preset) { const G = byId(sheet.game), laps = sheet.opts.laps; sheet.opts = { ...G.presets[+d.preset].opts, laps }; drawSheet(); }
   else if (d.av) { me.av = +d.av; document.querySelectorAll('.av').forEach((b, i) => { b.classList.toggle('on', i === me.av); b.setAttribute('aria-pressed', i === me.av); }); }
 });
 document.addEventListener('submit', ev => { ev.preventDefault(); if (saveMe()) { if (target()) joinTable(); else { forgetHost(); openTable(); } } });

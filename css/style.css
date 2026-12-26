@@ -163,6 +163,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .hand .card.fresh:not(.sel) { box-shadow: 0 0 0 3px #7fe0b5; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; } .acts .btn { flex: 1 1 auto; min-width: 96px; }
 
+/* Trümpfe in der Hand: gelber Streifen */
+.hand .card.trumpf::after { content: ''; position: absolute; inset: auto 0 0; height: 5px; background: var(--gelb); }
+
 /* ---- Blätter ---- */
 .shade { position: fixed; inset: 0; background: rgb(5 20 32 / .66); z-index: 40; }
 .sheet { position: fixed; z-index: 41; left: 0; right: 0; bottom: 0; max-width: 620px; margin: 0 auto; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; background: #fff; color: var(--tinte); border-radius: 18px 18px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 12px; align-content: start; }
@@ -174,6 +177,13 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .rules h3 { margin-top: 14px; } .rules p { max-width: 65ch; }
 .opt legend { font-weight: 700; margin-bottom: 6px; padding: 0; } .opt div { display: flex; flex-wrap: wrap; gap: 6px; }
 .opt button { min-height: 44px; padding: 6px 14px; border-radius: 10px; background: var(--eis); font-weight: 700; } .opt .on { background: var(--tuch); color: #fff; }
+.opt legend small, .sw small, .presets small { display: block; font-weight: 500; line-height: 1.3; color: #48637a; }
+.sw { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 14px; text-align: left; padding: 6px 0; } .sw span { flex: 1; } .sw b { display: block; line-height: 1.25; }
+.sw i { flex: none; width: 52px; height: 30px; border-radius: 15px; background: #9fb4c4; position: relative; transition: background .15s; } .sw i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sw[aria-checked=true] i { background: var(--wald); } .sw[aria-checked=true] i::after { transform: translateX(22px); }
+.presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .presets button { text-align: left; padding: 10px 12px; border-radius: 10px; background: var(--eis); } .presets b { font: 800 1.25rem/1.1 var(--sign); } .presets .on { background: var(--tuch); color: #fff; } .presets .on small { color: var(--eis); }
+.groups details { border-top: 2px solid var(--eis); } .groups summary { min-height: 48px; } .groups summary small { float: right; font-weight: 500; color: #48637a; } .groups details > div { display: grid; gap: 10px; padding-bottom: 14px; }
+.active { background: var(--eis); border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; } .sheet .trick figcaption { color: var(--tinte); }
 .note { font-weight: 700; } summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
 .choices { display: grid; gap: 8px; } .choices.grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 .result li { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; } .result .who { flex: 1; } .result .win { background: var(--gelb); font-weight: 700; }

@@ -1,8 +1,8 @@
 # Hüttenkarten
 
-Zwölf Kartenspiele für die Runde am Tisch, komplett im Browser. Einer macht einen Tisch auf, die anderen scannen den QR-Code und spielen mit. Keine App, kein Konto.
+Dreizehn Kartenspiele für die Runde am Tisch, komplett im Browser. Einer macht einen Tisch auf, die anderen scannen den QR-Code und spielen mit. Keine App, kein Konto.
 
-**Spiele:** Lügen, Mau-Mau, Arschloch, Schwimmen, Busfahrer, Durak, Poker, Stiche ansagen, Herzeln, 17 und 4, Schwarzer Peter, Quartett. Die Regeln stehen in der App. Fehlt jemand, spielen Computergegner mit.
+**Spiele:** Lügen, Doppelkopf (mit gut 50 einstellbaren Sonderregeln), Mau-Mau, Arschloch, Schwimmen, Busfahrer, Durak, Poker, Stiche ansagen, Herzeln, 17 und 4, Schwarzer Peter, Quartett. Die Regeln stehen in der App. Fehlt jemand, spielen Computergegner mit.
 
 ## Wie es funktioniert
 
