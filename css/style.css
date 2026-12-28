@@ -184,6 +184,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .presets button { text-align: left; padding: 10px 12px; border-radius: 10px; background: var(--eis); } .presets b { font: 800 1.25rem/1.1 var(--sign); } .presets .on { background: var(--tuch); color: #fff; } .presets .on small { color: var(--eis); }
 .groups details { border-top: 2px solid var(--eis); } .groups summary { min-height: 48px; } .groups summary small { float: right; font-weight: 500; color: #48637a; } .groups details > div { display: grid; gap: 10px; padding-bottom: 14px; }
 .active { background: var(--eis); border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; } .sheet .trick figcaption { color: var(--tinte); }
+.localform { display: grid; gap: 10px; } .localform label { font-weight: 700; margin-bottom: -4px; } .localform input { width: 100%; min-height: 54px; padding: 8px 14px; border: 2px solid #9fb4c4; border-radius: 10px; font-size: 1.25rem; font-weight: 700; }
+.saved-note { display: none; text-align: center; margin-top: 12px; color: var(--eis); } .saved .saved-note { display: block; }
 .note { font-weight: 700; } summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
 .choices { display: grid; gap: 8px; } .choices.grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 .result li { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; } .result .who { flex: 1; } .result .win { background: var(--gelb); font-weight: 700; }

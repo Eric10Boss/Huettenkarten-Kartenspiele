@@ -11,6 +11,12 @@ Dreizehn Kartenspiele für die Runde am Tisch, komplett im Browser. Einer macht 
 - Nachrichten laufen über zwei öffentliche MQTT-Vermittler gleichzeitig (`js/net.js`), verschlüsselt mit AES-GCM. Der Schlüssel steckt nur im QR-Code, hinter dem `#` im Link. Wer am Tisch sitzt, hat ihn: Gegen technisch versierte Schummler in der eigenen Runde schützt das nicht.
 - Jedes Spiel ist eine Datei in `js/games/` mit Regeln, Zügen, Ansicht und Computergegner.
 
+## Ohne Internet
+
+Nach dem ersten Besuch liegt die ganze Seite im Speicher des Handys (`sw.js`). Ohne Netz geht: gegen Computergegner spielen und zu mehreren an einem Handy, das herumgegeben wird. Mehrere Handys brauchen weiterhin Internet.
+
+Nach jeder Änderung `npm run build` ausführen. Das schreibt die Prüfsummen in `sw.js`, sonst bekommen die Handys die neue Version nicht. Ein Test wacht darüber.
+
 ## Entwickeln
 
 ```sh

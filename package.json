@@ -1,1 +1,1 @@
-{"name":"huettenkarten","private":true,"type":"module","scripts":{"test":"node --test"}}
+{"name":"huettenkarten","private":true,"type":"module","scripts":{"build":"node tools/build.js","test":"node --test"}}

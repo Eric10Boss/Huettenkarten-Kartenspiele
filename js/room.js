@@ -20,6 +20,7 @@ export class Host {
       room: randomId(8), key: newKey(), v: Date.now(), kicked: [], lastResult: null, game: null,
       players: [{ id: randomId(9), name: cleanName(me.name), av: me.av, wins: 0, host: true }],
     };
+    this.at = this.last = null; // wer dieses Handy gerade in der Hand hat
     this.seen = {}; this.acks = {}; this.errs = {};
     const now = Date.now();
     this.d.players.forEach(p => { this.seen[p.id] = now; });
@@ -29,8 +30,12 @@ export class Host {
   }
   get link() { return `${location.origin}${location.pathname}#${this.d.room}.${this.d.key}`; }
   get me() { return this.d.players[0]; }
+  get locals() { return this.d.players.filter(p => p.host || p.local); }
+  // Sicht für dieses Handy: zu mehreren an einem Gerät sieht man Karten erst, wenn man sich gemeldet hat
+  get shared() { return !!this.d.game && this.locals.filter(p => this.d.game.seats.includes(p.id)).length > 1; }
+  get holder() { return this.shared ? this.player(this.at) || null : this.me; }
   player(id) { return this.d.players.find(p => p.id === id); }
-  online(p) { return p.host || p.bot || Date.now() - (this.seen[p.id] || 0) < AWAY; }
+  online(p) { return p.host || p.bot || p.local || Date.now() - (this.seen[p.id] || 0) < AWAY; }
 
   checkOnline(quiet) {
     const sig = this.d.players.map(p => +this.online(p)).join('');
@@ -91,7 +96,31 @@ export class Host {
     }
   }
   act(a) {
-    if (!this.play(this.me.id, a, 'me')) this.onView(this.viewOf(this.me));
+    const p = this.holder;
+    if (p && !this.play(p.id, a, 'me')) { this.showHere(); this.errs[p.id] = null; }
+  }
+  showHere() {
+    const p = this.holder, v = this.viewOf(p || { id: '', host: true });
+    v.me = this.d.players.indexOf(p || this.me);
+    if (this.shared) { v.pass = p ? null : this.next?.name || ''; v.shared = true; }
+    this.onView(v);
+  }
+  // Nach jedem Zug: Muss das Handy weitergegeben werden?
+  handOver() {
+    this.next = null;
+    const g = this.d.game;
+    if (!this.shared || g.s.over || g.s.auto) return;
+    const turns = turnsOf(g.id, g.s).map(i => g.seats[i]);
+    if (turns.includes(this.at) && !this.player(this.at)?.auto) return;
+    this.at = null;
+    this.next = this.locals.find(p => turns.includes(p.id) && !p.auto) || null;
+    if (this.next && this.next.id === this.last) this.at = this.last;
+  }
+  take() { if (this.next) { this.at = this.last = this.next.id; this.next = null; this.showHere(); } }
+  addLocal(name, av) {
+    if (this.d.players.length >= 14) throw new Rule('Mehr als 14 Leute passen nicht an den Tisch.');
+    this.d.players.push({ id: 'hier-' + randomId(5), name: this.unique(cleanName(name)), av, local: true, wins: 0 });
+    this.changed();
   }
 
   // ---- Nur für den Gastgeber ----
@@ -101,6 +130,7 @@ export class Host {
     const prev = l && l.id === id && l.order && l.seats.join() === seats.join() ? l.order : null;
     const s = createGame(id, this.d.players.map(p => p.name), opts, prev);
     this.d.game = { id, opts, seats, s };
+    this.at = this.last = null;
     this.changed();
   }
   again() { this.start(this.d.game.id, this.d.game.opts); }
@@ -115,7 +145,7 @@ export class Host {
     const p = this.player(id);
     if (!p || p.host) return;
     this.d.players = this.d.players.filter(x => x.id !== id);
-    if (!p.bot && !left) { this.d.kicked.push(id); this.net.send('p/' + id, { t: 'kick' }); }
+    if (!p.bot && !p.local && !left) { this.d.kicked.push(id); this.net.send('p/' + id, { t: 'kick' }); }
     this.changed();
   }
   toggleAuto(id) { const p = this.player(id); if (p && !p.bot) { p.auto = !p.auto; this.changed(); } }
@@ -132,11 +162,11 @@ export class Host {
     }
     return {
       v: this.d.v, me: this.d.players.indexOf(p), host: this.me.name, game,
-      players: this.d.players.map(q => ({ name: q.name, av: q.av, wins: q.wins, bot: !!q.bot, auto: !!q.auto, host: !!q.host, on: this.online(q), ...(p.host ? { id: q.id } : {}) })),
+      players: this.d.players.map(q => ({ name: q.name, av: q.av, wins: q.wins, bot: !!q.bot, local: !!q.local, auto: !!q.auto, host: !!q.host, on: this.online(q), ...(p.host ? { id: q.id } : {}) })),
       acks: this.acks[p.id] || [], err: this.errs[p.id] || null,
     };
   }
-  push(p) { if (!p.host && !p.bot) this.net.send('p/' + p.id, { t: 'view', view: this.viewOf(p) }); }
+  push(p) { if (!p.host && !p.bot && !p.local) this.net.send('p/' + p.id, { t: 'view', view: this.viewOf(p) }); }
 
   changed() {
     this.d.v++;
@@ -148,7 +178,8 @@ export class Host {
     }
     try { localStorage.setItem(HOST_KEY, JSON.stringify(this.d)); } catch { /* privater Modus */ }
     this.d.players.forEach(p => this.push(p));
-    this.onView(this.viewOf(this.me));
+    this.handOver();
+    this.showHere();
     this.errs[this.me.id] = null;
     this.schedule();
   }
@@ -163,10 +194,10 @@ export class Host {
       try { g.s = applyAction(g.id, g.s, p, botAction(g.id, g.s, p)); this.changed(); } catch (e) { console.error('Computerzug', e); }
     }, 1300);
   }
-  self() { this.me.auto = false; this.changed(); }
+  self() { this.me.auto = false; if (this.holder) this.holder.auto = false; this.changed(); }
   close() {
     clearTimeout(this.timer); clearInterval(this.watch); forgetHost();
-    this.d.players.forEach(p => { if (!p.host && !p.bot) this.net.send('p/' + p.id, { t: 'end' }); });
+    this.d.players.forEach(p => { if (!p.host && !p.bot && !p.local) this.net.send('p/' + p.id, { t: 'end' }); });
     setTimeout(() => this.net.close(), 400);
   }
 }
